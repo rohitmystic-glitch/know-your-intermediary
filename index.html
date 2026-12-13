@@ -188,6 +188,12 @@ table.t{width:100%;border-collapse:collapse;font-size:15px}
 .rule{font-size:14px;margin:10px 0 0}
 .empty{border:1px dashed var(--line);border-radius:10px;padding:12px;font-size:14px;color:var(--mute)}
 .empty .t{margin-top:8px}
+.smp{border:2px dashed var(--line);border-radius:12px;padding:14px 16px;background:repeating-linear-gradient(135deg,transparent 0 14px,color-mix(in srgb,var(--zone) 55%,transparent) 14px 28px)}
+.smph{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.smph b{font:600 17px 'Space Grotesk',sans-serif}
+.spill{font-size:12px;font-weight:700;letter-spacing:.02em;color:var(--warn);background:var(--warnz);border-radius:999px;padding:3px 10px}
+.snote{font-size:13px;color:var(--warn);margin:0 0 10px}
+.smp details{margin-top:10px}.smp summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--co2);min-height:32px;display:flex;align-items:center}
 </style>
 <main id="structure" class="wrap page" hidden>
 <h2>Data structures behind each profile</h2>
@@ -342,7 +348,7 @@ ${sec('Official links: use only these',m.aid?`Filed with AMFI${m.upd?' · update
 ${sec('Identity','SEBI register',dl([['Name on SEBI register',m.n],['Registration no.',m.r],['Validity',m.v],['Registered address',m.a]]))}
 ${sec('Structure and key people','AMFI member details',dl([['Asset management company',m.amc],['Sponsor',m.sp],['CEO',m.ceo],['Compliance officer',m.co],['Investor service officer',m.iso],['Registrar (RTA)',m.rta]]))}
 ${sec('Contact for investors','AMFI member details',dl([['Email',m.em],['Official email domain',(m.ed||'').replace(/^@+/,'@')],['Telephone',m.tel]]))}
-${sec('Fed blocks in the full portal','Structure shown; data not in this prototype',`<div style="display:grid;gap:12px">${SK.map(k=>blockEmpty(k)).join('')}</div>`,'wide')}
+${sec('Fed blocks in the full portal','Sample data for demonstration. Live feeds are not connected in this prototype',`<div style="display:grid;gap:12px">${SK.map(k=>blockEmpty(k)).join('')}</div>`,'wide')}
 </div>`;
 }
 function profIR(x){
@@ -352,7 +358,7 @@ function profIR(x){
 <div class="secs">
 ${sec('Identity','SEBI register',dl([['Name on SEBI register',x.n],['Registration no.',x.r],['Type',TL[x.t]],['Location',[x.c,x.s].filter(Boolean).join(', ')],['Registered from',x.d],['Validity',x.v||'Perpetual']]))}
 ${sec('Before you pay','What to check',gaps([`Ask for the registration number and make sure it is exactly <b>${esc(x.r)}</b>.`,`Pay only to a UPI ID ending in @valid… and confirm it on <a href="${SEBI_CHECK}">SEBI Check</a>.`,'Fees for individuals are capped at ₹1,51,000 a year per family; IAs may alternatively charge up to 2.5% of assets under advice.','No registered '+(x.t==='IA'?'adviser':'analyst')+' can guarantee returns.']),'key')}
-${sec('Fed blocks in the full portal','Structure shown; data not in this prototype. Feeds from '+(x.t==='IA'?'BSE IAASB':'BSE RAASB')+', SEBI and SCORES 2.0',`<div style="display:grid;gap:12px">${['cmp','reg','upi'].map(k=>blockEmpty(k)).join('')}</div>`,'wide')}
+${sec('Fed blocks in the full portal','Sample data for demonstration. Live feeds would come from '+(x.t==='IA'?'BSE IAASB':'BSE RAASB')+', SEBI and SCORES 2.0',`<div style="display:grid;gap:12px">${['cmp','reg','upi'].map(k=>blockEmpty(k)).join('')}</div>`,'wide')}
 </div>`;
 }
 function profARN(s){
@@ -361,7 +367,7 @@ function profARN(s){
 <div class="banner v-bad"><strong>${esc(s.k.replace(/^\w/,c=>c.toUpperCase()))}</strong><span>With effect from ${esc(s.f)} · AMFI list as on 13 Dec 2026</span></div>
 <div class="secs">
 ${sec('What this means','AMFI',`<p>AMFI lists this ${s.id.startsWith('E')?'EUIN':'ARN'} as ${esc(s.k)}. Check the dates above: some suspensions are for a fixed period. Confirm the current status on <a href="${AMFI_LOC}">AMFI's Locate a Distributor</a> before dealing.</p>`,'key wide')}
-${sec('Fed blocks in the full portal','Structure shown; data not in this prototype. Feeds from AMFI, AMCs and SCORES 2.0',`<div style="display:grid;gap:12px">${SK.map(k=>blockEmpty(k)).join('')}</div>`,'wide')}
+${sec('Fed blocks in the full portal','Sample data for demonstration. Live feeds would come from AMFI, AMCs and SCORES 2.0',`<div style="display:grid;gap:12px">${SK.map(k=>blockEmpty(k)).join('')}</div>`,'wide')}
 </div>`;
 }
 const pend=[2],rec=[9,7,12,10,8,12],res=[8,8,10,11,9,11],avg=[11.2,9.8,12.4,10.1,8.7,9.5],mo=['Jun','Jul','Aug','Sep','Oct','Nov'];
@@ -398,7 +404,7 @@ const SK=['cmp','reg','upi','doc'];
 function blockFull(k){const b=S[k];return `<section class="blk" id="s-${k}"><h3>${b.t}</h3><div class="bm"><span><b>Applies to</b> ${b.app}</span><span><b>Source</b> ${b.src}</span><span><b>Refresh</b> ${b.ref}</span></div>
 <div class="cols"><div><h4>Fields</h4><div class="tw"><table class="t fd sm"><thead><tr><th>Field</th><th>Type</th><th>Meaning</th><th>Example</th></tr></thead><tbody>${b.f.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td><small>${esc(r[3])}</small></td></tr>`).join('')}</tbody></table></div></div>
 <div><h4>How it appears on a profile</h4><div class="ill"><p class="lab">Worked example for a fictional entity, Example Advisory Pvt Ltd / Example Mutual Fund. Not real data.</p>${b.ill()}<p class="rule">${b.rule}</p></div></div></div></section>`}
-function blockEmpty(k,src){const b=S[k];return `<div class="empty"><b style="color:var(--ink)">${b.t}</b> · ${esc(src||b.ref)}<div class="tw"><table class="t sm"><thead><tr>${b.cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody><tr><td colspan="${b.cols.length}">Awaiting feed. Not in this prototype. <a href="#structure-${k}">See structure</a></td></tr></tbody></table></div></div>`}
+function blockEmpty(k){const b=S[k];return `<div class="smp"><div class="smph"><b>${b.t}</b><span class="spill">Sample data</span></div><p class="meta">Source: ${esc(b.src)} · Refresh: ${esc(b.ref)}</p><p class="snote">Sample entity: <b>${k==='doc'?'Example Mutual Fund':'Example Advisory Pvt Ltd'}</b> (fictional). Shows how this block will look once the feed is live. Not actual data for the entity on this page.</p>${b.ill()}<p class="rule">${b.rule}</p><details><summary>Field list (${b.f.length} fields)</summary><div class="tw"><table class="t fd sm"><thead><tr><th>Field</th><th>Type</th><th>Meaning</th></tr></thead><tbody>${b.f.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('')}</tbody></table></div></details></div>`}
 const chips=ks=>`Each profile in this section will carry: ${ks.map(k=>`<a href="#structure-${k}">${S[k].t}</a>`).join('')}`;
 const VIEWS=['home','res','tips','prof','browse','funds','distributors','report','structure'];
 function show(ids,tab){VIEWS.forEach(v=>$(v).hidden=!ids.includes(v));document.querySelectorAll('#nav a').forEach(a=>{if(tab&&a.getAttribute('href')==='#'+tab)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
