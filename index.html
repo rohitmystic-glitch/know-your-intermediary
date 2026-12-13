@@ -253,7 +253,9 @@ async function boot(){
  IR=D.iara.map(([t,n,r,c,s,d,v])=>({t,n,r,c,s,d,v,name:n}));
  SUS=D.sus.map(([k,id,n,f])=>({k,id,n,f}));
  const toks=new Set();
- MF.forEach(m=>{const hs=[m.web,...(m.soc||[])].filter(Boolean).map(host).filter(h=>h&&!GENERIC.some(g=>h===g||h.endsWith('.'+g)));hs.forEach(h=>{const lab=base(h).split('.')[0];if(lab.length>=4)TOK.push([lab,m])})});
+ const SKIP=['company','channel','user','profile','profilephp','in','c','show','posts','groups','pages'];
+ MF.forEach(m=>{const seen=new Set();const add=t=>{t=t.toLowerCase().replace(/[^a-z0-9]/g,'');if(t.length>=5&&!seen.has(t)&&!SKIP.includes(t)){seen.add(t);TOK.push([t,m])}};
+  [m.web,...(m.soc||[])].filter(Boolean).forEach(u=>{const h=host(u);if(!h)return;if(GENERIC.some(g=>h===g||h.endsWith('.'+g))){const seg=hp(u).split('/').slice(1).map(s=>s.replace(/^@/,'')).filter(s=>s&&!SKIP.includes(s.replace(/[^a-z0-9]/g,'')));if(seg[0])add(seg[0])}else add(base(h).split('.')[0])})});
  const nIA=IR.filter(x=>x.t==='IA').length,nRA=IR.length-nIA;
  $('stats').innerHTML=`<span><b>${MF.length}</b>mutual funds</span><span><b>${nIA.toLocaleString('en-IN')}</b>investment advisers</span><span><b>${nRA.toLocaleString('en-IN')}</b>research analysts</span><span><b>${SUS.length}</b>ARN/EUIN suspensions and terminations</span>`;
  $('exs').innerHTML=['SBI MF','sbimf.com','sbimf-bonus-offer.com','t.me/sbimf_tips','facebook.com/sbimf.offers','abc@ybl','HDFC'].map(x=>`<button type="button" data-x="${esc(x)}">${esc(x)}</button>`).join('');
@@ -264,6 +266,7 @@ $('exs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 $('f').addEventListener('submit',e=>{e.preventDefault();run()});
 function run(){const v=$('q').value.trim();if(!v)return;if(location.hash!=='#home')history.replaceState(null,'','#home');showHome();render(check(v))}
 
+const tokHit=x=>{const n=x.toLowerCase().replace(/[^a-z0-9]/g,'');return TOK.filter(([t])=>n.includes(t)).sort((a,b)=>b[0].length-a[0].length)};
 function kind(v){
  const s=v.trim();
  if(/^(arn|e\d|euin)/i.test(s)||/^arn[-\s]*\d+$/i.test(s))return 'arn';
@@ -294,7 +297,7 @@ function check(v){
    const own=MF.find(m=>(m.soc||[]).some(s=>hp(s)===p));
    if(own){out.hits=[own];out.verdict=['ok','Official channel',`This ${h} link is listed by ${own.name} with AMFI.`];return out}
    out.verdict=['bad','Messaging group or chat link',`Registered fund houses, advisers and analysts do not sell tips or take payments through WhatsApp or Telegram groups. This link is not among the official channels filed with AMFI. Treat any offer here as suspicious.`];
-   const tk=TOK.filter(([t])=>p.includes(t));if(tk.length){out.hits=[tk[0][1]];out.extra=`It uses the name of ${tk[0][1].name}. Use only the official links on its profile.`}
+   const tk=tokHit(p);if(tk.length){out.hits=[tk[0][1]];out.extra=`It uses the name of ${tk[0][1].name}. Use only the official links on its profile.`}
    return out}
   const off=MF.filter(m=>m.dom&&(b===m.dom||h===host(m.web)));
   if(k==='email'){const em=MF.filter(m=>(m.ed||'').toLowerCase().includes(b)||(m.em||'').toLowerCase().endsWith('@'+h)||m.dom===b);if(em.length){out.hits=em;out.verdict=['ok','Official email domain',`${h} belongs to ${em[0].name}, as filed with AMFI. Still check that the sender's full address matches, and never share OTPs or passwords.`];return out}}
@@ -302,10 +305,10 @@ function check(v){
   if(GENERIC.some(g=>h===g||h.endsWith('.'+g))){
    const own=MF.filter(m=>[m.andl,m.iosl,...(m.soc||[])].filter(Boolean).some(s=>hp(s)===p||(aid&&appId(s)===aid)));
    if(own.length){out.hits=own;out.verdict=['ok','Official app or social account',`This ${h} link is listed by ${own[0].name} with AMFI.`];return out}
-   const tk=TOK.filter(([t])=>p.includes(t));
+   const tk=tokHit(p);
    if(tk.length){out.hits=[tk[0][1]];out.verdict=['bad','Not an official account',`This ${h} link uses the name "${tk[0][0]}" but is not among the apps or social accounts ${tk[0][1].name} has filed with AMFI. It may be an impersonator.`];return out}
    out.verdict=['info','No match in the official lists',`This ${h} link is not among the apps or social accounts fund houses have filed with AMFI. Investment advisers and research analysts do not yet file their links with a register; ask for their SEBI registration number and check it here.`];return out}
-  const tk=TOK.filter(([t])=>h.includes(t)&&b!==t);
+  const tk=tokHit(h);
   if(tk.length){const m=tk[0][1];out.hits=[m];out.verdict=['bad','Look-alike link: not the official website',`${h} contains "${tk[0][0]}" but is not ${m.name}'s official website (${host(m.web)}). This is a common pattern in fake sites. Do not enter details or pay here.`];return out}
   out.verdict=['info','Not found in the official lists',`${h} is not the website or email domain of any mutual fund in the AMFI member list. For advisers and research analysts, websites are not yet on a public register: ask for the SEBI registration number and check it here.`];return out}
  const r=searchName(v);out.hits=r.hits;out.sh=r.sh;
