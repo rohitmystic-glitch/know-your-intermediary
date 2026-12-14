@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>KYI portal prototype</title>
-<meta name="claude:search" content="A Know Your Intermediary portal prototype for investors in India. Verify a name, registration number, website, app link, social handle, email or UPI ID against SEBI's register and AMFI member details; browse separate sections for investment advisers, research analysts, mutual funds and distributors; see the data structures for complaints, regulatory actions, @valid UPI IDs and scheme disclosures; and follow steps to report fraud. Registry-style site with a cobalt title strip and tabbed navigation.">
+<meta name="claude:search" content="A Know Your Intermediary portal prototype for investors in India. Verify a name, registration number, website, app link, social handle, email or UPI ID against SEBI's register and AMFI member details; browse separate sections for investment advisers, research analysts, mutual funds, distributors, stock brokers and authorised persons, and depository participants; see the data structures for complaints, regulatory actions, @valid UPI IDs and scheme disclosures; and follow steps to report fraud. Registry-style site with a cobalt title strip and tabbed navigation.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
 <style>
@@ -45,7 +45,7 @@ nav a{flex:none;display:flex;align-items:center;min-height:48px;padding:0 14px;t
 nav a[aria-current=page]{border-bottom-color:var(--co2);color:var(--co2)}
 </style>
 <nav aria-label="Portal sections"><div class="wrap" id="nav">
-<a href="#home">Verify</a><a href="#ia">Investment advisers</a><a href="#ra">Research analysts</a><a href="#mf">Mutual funds</a><a href="#mfd">MF distributors</a><a href="#structure">Data structures</a><a href="#report">Report fraud</a>
+<a href="#home">Verify</a><a href="#ia">Investment advisers</a><a href="#ra">Research analysts</a><a href="#mf">Mutual funds</a><a href="#mfd">MF distributors</a><a href="#br">Brokers / APs</a><a href="#dp">Depository participants</a><a href="#structure">Data structures</a><a href="#report">Report fraud</a>
 </div></nav>
 
 
@@ -141,7 +141,8 @@ table.t{width:100%;border-collapse:collapse;font-size:15px}
 <h2 id="bh"></h2>
 <p class="lead" id="bl"></p>
 <div class="blocks" id="bblocks"></div>
-<div class="fbar"><select id="bst" aria-label="State"><option value="">All states</option></select>
+<div id="bextra"></div>
+<div class="fbar"><select id="bst" aria-label="State"><option value="">All states</option></select><select id="bsg" aria-label="Segment" hidden></select>
 <input id="bq" type="search" placeholder="Filter by name, city or registration no." aria-label="Filter"></div>
 <p class="more" id="bcount"></p>
 <div class="cards" id="blist"></div>
@@ -242,7 +243,10 @@ const $=id=>document.getElementById(id);
 const SEBI_REG='https://www.sebi.gov.in/sebiweb/other/OtherAction.do?doRecognised=yes';
 const SEBI_CHECK='https://siportal.sebi.gov.in/intermediary/sebi-check';
 const AMFI_LOC='https://www.amfiindia.com/locate-distributor';
-const TL={MF:'Mutual fund',IA:'Investment adviser',RA:'Research analyst',MFD:'MF distributor'};
+const TL={MF:'Mutual fund',IA:'Investment adviser',RA:'Research analyst',MFD:'MF distributor',BR:'Stock broker',DP:'Depository participant'};
+const SEGN={E:'Equity',F:'Equity derivatives',C:'Currency derivatives',I:'Interest rate derivatives',D:'Debt',M:'Commodity derivatives'};
+const NSE_DIR='https://enit.nseindia.com/MemDirWeb/searchMembers_Beta?step=searchTradeMembersList';
+let REG=[],DPN={},BRN={};
 const GENERIC=['facebook.com','instagram.com','x.com','twitter.com','youtube.com','linkedin.com','play.google.com','apps.apple.com','whatsapp.com','threads.com','threads.net','t.me','telegram.me','wa.me','wa.link','google.com','gmail.com','yahoo.com','outlook.com'];
 let D=null,MF=[],IR=[],SUS=[],TOK=[];
 
@@ -257,13 +261,18 @@ async function boot(){
  }catch(e){$('stats').textContent='Could not load the register snapshot.';return}
  MF=D.mf.map((m,i)=>({...m,i,t:'MF',dom:m.web?base(host(m.web)):'',name:m.fn||m.n}));
  IR=D.iara.map(([t,n,r,c,s,d,v])=>({t,n,r,c,s,d,v,name:n}));
+ const BRL=(D.br||[]).map(([n,tn,r,c,s,d,v,sg,ex])=>({t:'BR',n,tn,r,c,s,d,v,sg,ex:ex?ex.split(';'):[],name:n}));
+ const dpm={};(D.dp||[]).forEach(([n,r,c,s,d,v,dep])=>{const x=dpm[r]||(dpm[r]={t:'DP',n,r,c,s,d,v,dep:[],name:n});if(!x.dep.includes(dep))x.dep.push(dep)});
+ const DPL=Object.values(dpm);
+ REG=[...IR,...BRL,...DPL];
+ DPL.forEach(x=>{DPN[x.n.toUpperCase()]=x});BRL.forEach(x=>{const k=x.n.toUpperCase();if(!BRN[k]||/^INZ/.test(x.r))BRN[k]=x});
  SUS=D.sus.map(([k,id,n,f])=>({k,id,n,f}));
  const toks=new Set();
  const SKIP=['company','channel','user','profile','profilephp','in','c','show','posts','groups','pages','store','apps','details','watch','share','intl','search','results','playlist','invite','join'];
  MF.forEach(m=>{const seen=new Set();const add=t=>{t=t.toLowerCase().replace(/[^a-z0-9]/g,'');if(t.length>=5&&!seen.has(t)&&!SKIP.includes(t)){seen.add(t);TOK.push([t,m])}};
   [m.web,...(m.soc||[])].filter(Boolean).forEach(u=>{const h=host(u);if(!h)return;if(/play\.google|apps\.apple/.test(h))return;if(GENERIC.some(g=>h===g||h.endsWith('.'+g))){const seg=hp(u).split('/').slice(1).map(s=>s.replace(/^@/,'')).filter(s=>s&&!SKIP.includes(s.replace(/[^a-z0-9]/g,'')));if(seg[0])add(seg[0])}else add(base(h).split('.')[0])})});
- const nIA=IR.filter(x=>x.t==='IA').length,nRA=IR.length-nIA;
- $('stats').innerHTML=`<span><b>${MF.length}</b>mutual funds</span><span><b>${nIA.toLocaleString('en-IN')}</b>investment advisers</span><span><b>${nRA.toLocaleString('en-IN')}</b>research analysts</span><span><b>${SUS.length}</b>ARN/EUIN suspensions and terminations</span>`;
+ const nIA=IR.filter(x=>x.t==='IA').length,nRA=IR.length-nIA,nBR=REG.filter(x=>x.t==='BR').length,nDP=REG.filter(x=>x.t==='DP').length,f=n=>n.toLocaleString('en-IN');
+ $('stats').innerHTML=`<span><b>${MF.length}</b>mutual funds</span><span><b>${f(nIA)}</b>investment advisers</span><span><b>${f(nRA)}</b>research analysts</span><span><b>${f(nBR)}</b>stock broker registrations</span><span><b>${f(nDP)}</b>depository participants</span><span><b>${SUS.length}</b>ARN/EUIN suspensions and terminations</span>`;
  $('exs').innerHTML=['SBI MF','sbimf.com','sbimf-bonus-offer.com','t.me/sbimf_tips','facebook.com/sbimf.offers','abc@ybl','HDFC'].map(x=>`<button type="button" data-x="${esc(x)}">${esc(x)}</button>`).join('');
  route();
 }
@@ -276,7 +285,8 @@ const tokHit=x=>{const n=x.toLowerCase().replace(/[^a-z0-9]/g,'');return TOK.fil
 function kind(v){
  const s=v.trim();
  if(/^(arn|e\d|euin)/i.test(s)||/^arn[-\s]*\d+$/i.test(s))return 'arn';
- if(/^(ina|inh)\d{6,}$/i.test(s.replace(/\s/g,'')))return 'reg';
+ if(/^(ina|inh|inz|inb|inf|ine)\d{6,}$/i.test(s.replace(/\s/g,'')))return 'reg';
+ if(/^in-?dp-?\d+-?\d{4}$/i.test(s.replace(/\s/g,'')))return 'reg';
  if(/^mf\/\d{2,3}\//i.test(s))return 'reg';
  if(/^[\w.\-]+@[a-z]+$/i.test(s))return 'upi';
  if(/^[\w.+\-]+@[\w\-]+\.[\w.\-]+$/i.test(s))return 'email';
@@ -285,8 +295,8 @@ function kind(v){
 }
 function searchName(q){
  const w=q.toLowerCase().replace(/mutual fund/g,'mf').split(/\s+/).filter(Boolean);
- const hay=x=>[x.n,x.fn,x.amc,x.r].filter(Boolean).join(' ').toLowerCase().replace(/mutual fund/g,'mf');
- const all=[...MF,...IR];
+ const hay=x=>[x.n,x.fn,x.amc,x.tn,x.r].filter(Boolean).join(' ').toLowerCase().replace(/mutual fund/g,'mf');
+ const all=[...MF,...REG];
  const hits=all.filter(x=>w.every(t=>hay(x).includes(t)));
  hits.sort((a,b)=>(a.t==='MF'?0:1)-(b.t==='MF'?0:1)||a.name.length-b.name.length);
  const sh=SUS.filter(s=>w.every(t=>s.n.toLowerCase().includes(t)));
@@ -294,7 +304,7 @@ function searchName(q){
 }
 function check(v){
  const k=kind(v),out={q:v,k};
- if(k==='reg'){const r=v.replace(/\s/g,'').toUpperCase();const h=[...MF,...IR].filter(x=>x.r.toUpperCase()===r);out.hits=h;out.verdict=h.length?['ok','Registered with SEBI',`${h[0].name} holds registration ${h[0].r}.`]:['bad','No SEBI registration found',`${v} is not on SEBI's register of mutual funds, investment advisers or research analysts in this snapshot. Do not pay anyone quoting this number until you confirm it on the SEBI website.`];return out}
+ if(k==='reg'){const nz=x=>x.replace(/[\s-]/g,'').toUpperCase(),r=nz(v);const h=[...MF,...REG].filter(x=>nz(x.r)===r);out.hits=h;out.verdict=h.length?['ok','Registered with SEBI',`${h[0].name} holds registration ${h[0].r}.`]:['bad','No SEBI registration found',`${v} is not on SEBI's register of mutual funds, investment advisers, research analysts, stock brokers or depository participants in this snapshot. Do not pay anyone quoting this number until you confirm it on the SEBI website.`];return out}
  if(k==='arn'){const id=v.toUpperCase().replace(/^ARN[-\s]*/,'').replace(/^EUIN[-\s]*/,'').trim();const s=SUS.filter(x=>x.id.toUpperCase()===id);out.sh=s;out.verdict=s.length?['bad',`${s[0].k.replace(/^\w/,c=>c.toUpperCase())}`,`AMFI lists ${s[0].id} (${s[0].n}) as ${s[0].k}, with effect from ${s[0].f}. Do not deal with this distributor for mutual fund business while this applies.`]:['info','Not on AMFI\'s suspended or terminated list','That alone does not prove the ARN is active. Confirm the name, ARN and validity on AMFI\'s Locate a Distributor page before investing through this distributor.',AMFI_LOC];return out}
  if(k==='upi'){const valid=/@valid[a-z]+$/i.test(v);out.verdict=valid?['warn','Uses a @valid handle',`IDs ending in @valid… are issued only to SEBI-registered intermediaries. Before paying, check on SEBI Check that the name shown is the intermediary you expect, and look for the green thumbs-up icon in your UPI app.`,SEBI_CHECK]:['bad','Not a @valid UPI ID',`SEBI-registered intermediaries are required to have UPI IDs ending in @valid plus a bank name (for example name.ia@validhdfc). ${esc(v)} is an ordinary UPI ID. Do not pay fees or investments to it unless you have verified it on SEBI Check.`,SEBI_CHECK];return out}
  if(k==='email'||k==='url'){
@@ -318,10 +328,11 @@ function check(v){
   if(tk.length){const m=tk[0][1];out.hits=[m];out.verdict=['bad','Look-alike link: not the official website',`${h} contains "${tk[0][0]}" but is not ${m.name}'s official website (${host(m.web)}). This is a common pattern in fake sites. Do not enter details or pay here.`];return out}
   out.verdict=['info','Not found in the official lists',`${h} is not the website or email domain of any mutual fund in the AMFI member list. For advisers and research analysts, websites are not yet on a public register: ask for the SEBI registration number and check it here.`];return out}
  const r=searchName(v);out.hits=r.hits;out.sh=r.sh;
- out.verdict=r.hits.length||r.sh.length?null:['bad','No registered entity with this name',`Nothing on SEBI's register of mutual funds, investment advisers or research analysts matches "${esc(v)}". Check the spelling, or search by registration number. Anyone offering investment advice or research for a fee must be registered.`];
+ out.verdict=r.hits.length||r.sh.length?null:['bad','No registered entity with this name',`Nothing on SEBI's register of mutual funds, investment advisers, research analysts, stock brokers or depository participants matches "${esc(v)}". Check the spelling, or search by registration number. Anyone offering investment advice or research for a fee must be registered.`];
  return out;
 }
-const card=x=>x.t==='MF'?`<a class="card" href="#mf-${x.i}"><span class="badge">MF</span><span><b>${esc(x.name)}</b><small>${esc(x.r)} · ${x.web?esc(host(x.web)):'Mutual fund'}</small></span><span class="st ok">Registered</span></a>`:`<a class="card" href="#${x.t.toLowerCase()}-${esc(x.r)}"><span class="badge">${x.t}</span><span><b>${esc(x.n)}</b><small>${esc(x.r)} · ${TL[x.t]} · ${esc(x.c)}${x.c&&x.s?', ':''}${esc(x.s)}</small></span><span class="st ok">Registered</span></a>`;
+const sub=x=>x.t==='BR'?`${esc(x.r)} · Stock broker · ${x.sg.split('').map(c=>SEGN[c]).join(', ')}`:x.t==='DP'?`${esc(x.r)} · Depository participant · ${x.dep.join(' + ')}${x.c?' · '+esc(x.c):''}`:`${esc(x.r)} · ${TL[x.t]} · ${esc(x.c)}${x.c&&x.s?', ':''}${esc(x.s)}`;
+const card=x=>x.t==='MF'?`<a class="card" href="#mf-${x.i}"><span class="badge">MF</span><span><b>${esc(x.name)}</b><small>${esc(x.r)} · ${x.web?esc(host(x.web)):'Mutual fund'}</small></span><span class="st ok">Registered</span></a>`:`<a class="card" href="#${x.t.toLowerCase()}-${esc(x.r)}"><span class="badge">${x.t}</span><span><b>${esc(x.n)}</b><small>${sub(x)}</small></span><span class="st ok">Registered</span></a>`;
 const scard=s=>`<a class="card" href="#arn-${esc(s.id)}"><span class="badge">MFD</span><span><b>${esc(s.n)}</b><small>${esc(s.id)} · w.e.f. ${esc(s.f)}</small></span><span class="st bad">${esc(s.k)}</span></a>`;
 function render(o){
  let h='';
@@ -361,6 +372,34 @@ ${sec('Before you pay','What to check',gaps([`Ask for the registration number an
 ${sec('Fed blocks in the full portal','Sample data for demonstration. Live feeds would come from '+(x.t==='IA'?'BSE IAASB':'BSE RAASB')+', SEBI and SCORES 2.0',`<div style="display:grid;gap:12px">${['cmp','reg','upi'].map(k=>blockEmpty(k)).join('')}</div>`,'wide')}
 </div>`;
 }
+function profBR(x){
+ const dp=DPN[x.n.toUpperCase()];
+ const exs=x.ex.filter(e=>e!=='CM');
+ return `<a class="back" href="#br">← All brokers</a>
+<div class="ph"><h2>${esc(x.n)}</h2><p>Stock broker · SEBI registration ${esc(x.r)}</p></div>
+<div class="banner v-ok"><strong>Registered with SEBI</strong><span>${x.d?'Registered from '+esc(x.d):''}${x.v?' · Validity '+esc(x.v):' · Perpetual'} · SEBI register as on 13 Dec 2026</span></div>
+<div class="secs">
+${sec('Identity','SEBI register',dl([['Name on SEBI register',x.n],['Trade name',x.tn],['Registration no.',x.r],['Registered from',x.d],['Validity',x.v||'Perpetual'],['City',x.c]]))}
+${sec('Market access','SEBI register',dl([['Segments',x.sg.split('').map(c=>SEGN[c]).join(', ')],['Exchanges',exs.join(', ')],['Clearing member',x.ex.includes('CM')?'Yes':'No']])+`<p class="meta" style="margin-top:10px">Check trading member codes and authorised persons on the <a href="${NSE_DIR}">NSE member directory</a>.</p>`)}
+${sec('Other registrations','Matched by registered name',dp?`<p><a href="#dp-${esc(dp.r)}">${esc(dp.n)}</a> is also a depository participant (${esc(dp.r)}, ${dp.dep.join(' + ')}).</p>`:'<p class="gap">No depository participant registration under the same name.</p>')}
+${sec('Before you pay','What to check',gaps([`Make sure the registration number is exactly <b>${esc(x.r)}</b>.`,'Pay only into the broker\'s designated client bank account or its @valid UPI ID, never to an authorised person\'s or employee\'s personal account.',`Confirm any UPI ID or bank account on <a href="${SEBI_CHECK}">SEBI Check</a>.`,'Authorised persons act for a broker; check that the AP is listed under this broker with the exchange.']),'key')}
+${sec('Added with exchange feeds','Proposed fields, not in this prototype. Feeds from NSE, BSE, MCX and SEBI',gaps(['Authorised persons: name, AP code, location, segments','Branches, key people and compliance officer','Net worth with date, active clients, client mix','Designated client bank accounts','Arbitration and investor grievance redressal outcomes']),'wide')}
+${sec('Fed blocks in the full portal','Sample data for demonstration. Live feeds would come from the exchanges, SEBI and SCORES 2.0',`<div style="display:grid;gap:12px">${['cmp','reg','upi'].map(k=>blockEmpty(k)).join('')}</div>`,'wide')}
+</div>`;
+}
+function profDP(x){
+ const br=BRN[x.n.toUpperCase()];
+ return `<a class="back" href="#dp">← All depository participants</a>
+<div class="ph"><h2>${esc(x.n)}</h2><p>Depository participant · SEBI registration ${esc(x.r)}</p></div>
+<div class="banner v-ok"><strong>Registered with SEBI</strong><span>${x.d?'Registered from '+esc(x.d):''}${x.v?' · Validity '+esc(x.v):' · Perpetual'} · SEBI register as on 13 Dec 2026</span></div>
+<div class="secs">
+${sec('Identity','SEBI register',dl([['Name on SEBI register',x.n],['Registration no.',x.r],['Depository',x.dep.join(' and ')],['Location',[x.c,x.s].filter(Boolean).join(', ')],['Registered from',x.d],['Validity',x.v||'Perpetual']]))}
+${sec('Other registrations','Matched by registered name',br?`<p><a href="#br-${esc(br.r)}">${esc(br.n)}</a> is also a stock broker (${esc(br.r)}).</p>`:'<p class="gap">No stock broker registration under the same name.</p>')}
+${sec('Before you act','What to check',gaps([`Make sure the registration number is exactly <b>${esc(x.r)}</b>.`,'Never share your demat password, TPIN or OTP; a DP will not ask for them.','Check every transaction alert from the depository (CDSL or NSDL) and report any debit you did not authorise.']),'key')}
+${sec('Added with depository feeds','Proposed fields, not in this prototype. Feeds from CDSL, NSDL and SEBI',gaps(['DP IDs and service centres','Active demat accounts','Tariff: account opening, maintenance and transaction charges','Key people and compliance officer']),'wide')}
+${sec('Fed blocks in the full portal','Sample data for demonstration. Live feeds would come from CDSL, NSDL, SEBI and SCORES 2.0',`<div style="display:grid;gap:12px">${['cmp','reg','upi'].map(k=>blockEmpty(k)).join('')}</div>`,'wide')}
+</div>`;
+}
 function profARN(s){
  return `<a class="back" href="#home">← Back to check</a>
 <div class="ph"><h2>${esc(s.n)}</h2><p>MF distributor · ${esc(s.id)}</p></div>
@@ -373,12 +412,12 @@ ${sec('Fed blocks in the full portal','Sample data for demonstration. Live feeds
 const pend=[2],rec=[9,7,12,10,8,12],res=[8,8,10,11,9,11],avg=[11.2,9.8,12.4,10.1,8.7,9.5],mo=['Jun','Jul','Aug','Sep','Oct','Nov'];
 rec.forEach((r,i)=>pend.push(pend[i]+r-res[i]));
 const S={
-cmp:{t:'Complaints received, resolved and pending',app:'IA · RA · MF · MFD',src:'SEBI SCORES 2.0, plus the entity\'s own monthly disclosure (IAs and RAs publish theirs by the 7th)',ref:'Monthly, by the 7th of the next month',
+cmp:{t:'Complaints received, resolved and pending',app:'IA · RA · MF · MFD · Broker · DP',src:'SEBI SCORES 2.0, plus the entity\'s own monthly disclosure (IAs and RAs publish theirs by the 7th)',ref:'Monthly, by the 7th of the next month',
  f:[['month','YYYY-MM','Reporting month','2026-11'],['pending_start','Integer','Open at the start of the month','2'],['received','Integer','New complaints in the month','12'],['received_scores','Integer','Of which filed on SCORES 2.0','7'],['resolved','Integer','Closed in the month','11'],['pending_end','Integer','Open at the end of the month','3'],['pending_over_3m','Integer','Open for more than 3 months','0'],['avg_days','Decimal','Average days taken to resolve','9.5'],['escalated_odr','Integer','Taken to SMART ODR in the month','1'],['as_on','Date','When the source last confirmed the figures','2026-12-05']],
  rule:'Check built in: pending at start + received − resolved = pending at end, every month.',
  ill:()=>`<div class="tw"><table class="t sm"><thead><tr><th>Month</th><th class="num">Open at start</th><th class="num">Received</th><th class="num">Resolved</th><th class="num">Open at end</th><th class="num">Avg days</th></tr></thead><tbody>${mo.map((m,i)=>`<tr><td>${m} 2026</td><td class="num">${pend[i]}</td><td class="num">${rec[i]}</td><td class="num">${res[i]}</td><td class="num">${pend[i+1]}</td><td class="num">${avg[i]}</td></tr>`).join('')}</tbody></table></div>`,
  cols:['Month','Open at start','Received','Resolved','Open at end','Avg days']},
-reg:{t:'Regulatory actions and their appeal status',app:'IA · RA · MF · MFD',src:'Regulatory Action Register, written by the issuer: SEBI, BSE IAASB / RAASB, AMFI; appeal updates from SAT and courts via the issuer',ref:'On each event: same day if the action changes status, otherwise within one working day',
+reg:{t:'Regulatory actions and their appeal status',app:'IA · RA · MF · MFD · Broker · DP',src:'Regulatory Action Register, written by the issuer: SEBI, BSE IAASB / RAASB, AMFI; appeal updates from SAT and courts via the issuer',ref:'On each event: same day if the action changes status, otherwise within one working day',
  f:[['order_id','Text','Issuer\'s unique order reference','SEBI/AO/2026/031'],['issuer','Enum','SEBI, BSE IAASB, BSE RAASB, AMFI, exchange','SEBI'],['action_type','Enum','Warning, penalty, settlement, suspension, cancellation, debarment, interim order, refund direction','Monetary penalty'],['order_date','Date','Date of the order','2026-08-14'],['effective_from / effective_to','Date','Period the action applies, if any','2026-08-14 / —'],['amount_inr','Number','Penalty or settlement amount','500000'],['summary','Text ≤ 300 chars','Plain-language reason for the action','Holdings not disclosed in research reports'],['order_url','URL','Signed order on the issuer\'s website','sebi.gov.in/…'],['status','Enum','In force, complied, stayed, set aside, settled, expired','Stayed'],['appeal_forum / appeal_no','Text','Where the appeal sits, and its number','SAT / Appeal 512 of 2026'],['appeal_status','Enum','None, filed, stay granted, dismissed, allowed','Stay granted'],['appeal_date','Date','Date of the latest appeal event','2026-09-02'],['updated_at','Timestamp','Last change to this record','2026-09-02 17:40']],
  rule:'Status drives the profile banner: a suspension, cancellation or debarment in force turns it red. Stayed and set-aside orders stay visible, labelled as such. Settlements are shown as settled without admission or denial.',
  ill:()=>`<div class="tw"><table class="t sm"><thead><tr><th>Order</th><th>Action</th><th>Status</th><th>Appeal</th></tr></thead><tbody>
@@ -386,7 +425,7 @@ reg:{t:'Regulatory actions and their appeal status',app:'IA · RA · MF · MFD',
 <tr><td>BSE IAASB · 3 Nov 2025<br><small>IAASB/WL/2025/118</small></td><td>Warning letter<br><small>Monthly complaint data published late</small></td><td><span class="pill g">Complied</span></td><td>None</td></tr>
 <tr><td>SEBI · 20 Jun 2025<br><small>SEBI/SO/2025/019</small></td><td>Settlement order ₹2,40,000<br><small>Settled without admission or denial</small></td><td><span class="pill g">Settled</span></td><td>Not applicable</td></tr></tbody></table></div>`,
  cols:['Order','Action','Status','Appeal']},
-upi:{t:'@valid UPI IDs and collection accounts',app:'IA · RA · MF · MFD',src:'SEBI intermediary portal, the same records SEBI Check uses; banks issue @valid IDs only after verifying the intermediary there',ref:'On each change; nightly reconciliation with SEBI Check',
+upi:{t:'@valid UPI IDs and collection accounts',app:'IA · RA · MF · MFD · Broker · DP',src:'SEBI intermediary portal, the same records SEBI Check uses; banks issue @valid IDs only after verifying the intermediary there',ref:'On each change; nightly reconciliation with SEBI Check',
  f:[['upi_id','Text','Full ID: username, category suffix, then @valid plus the bank name','exampleadv.ia@validexbank'],['category_suffix','Enum','Suffix for the registration category, from SEBI\'s list','.ia'],['bank_name','Text','Bank that issued the ID','Example Bank'],['account_holder','Text','Name on the account; must match the registered name','Example Advisory Pvt Ltd'],['account_masked','Text','Account number, last 4 digits only','XXXXXX4417'],['ifsc','Text','Branch IFSC of the collection account','EXBK0001234'],['purpose','Enum','Fees, subscription, purchase, other','Advisory fees'],['sebi_check','Boolean + date','Confirmed on SEBI Check, and when','Yes, 2026-12-01'],['status','Enum','Active or withdrawn','Active'],['added_on','Date','When the ID was registered','2025-10-01']],
  rule:'Full account numbers stay off the public page. Investors confirm a complete account number or UPI ID through SEBI Check. A green thumbs-up icon in the UPI app confirms an @valid payment.',
  ill:()=>`<div class="tw"><table class="t sm"><thead><tr><th>Pay to</th><th>Account</th><th>Purpose</th><th>SEBI Check</th></tr></thead><tbody>
@@ -413,20 +452,29 @@ function showHome(){show(['home','res','tips'],'home')}
 let bt='',bn=25,bInit=false;
 function browseInit(){
  if(bInit)return;bInit=true;
- const st=[...new Set(IR.map(x=>x.s).filter(Boolean))].sort();
- $('bst').innerHTML+=st.map(s=>`<option>${esc(s)}</option>`).join('');
  $('sjump').innerHTML=SK.map(k=>`<a href="#structure-${k}">${S[k].t}</a>`).join('');
  $('sblocks').innerHTML=SK.map(blockFull).join('');
  $('fblocks').innerHTML=chips(['cmp','reg','upi','doc']);
  $('dblocks').innerHTML=chips(['cmp','reg','upi','doc']).replace('Each profile in this section will carry','Each distributor profile will carry')+' <small>(commission received, not scheme documents)</small>';
- $('bst').addEventListener('change',()=>{bn=25;browse()});$('bq').addEventListener('input',()=>{bn=25;browse()});
+ $('bst').addEventListener('change',()=>{bn=25;browse()});$('bsg').addEventListener('change',()=>{bn=25;browse()});$('bq').addEventListener('input',()=>{bn=25;browse()});
  $('bmore').addEventListener('click',()=>{bn+=50;browse()});
  $('fq').addEventListener('input',funds);$('dq').addEventListener('input',dist);
 }
+const BT={IA:['Investment advisers','Every investment adviser on SEBI\'s register. Filter by state, city, name or registration number, and open one to see its profile.'],RA:['Research analysts','Every research analyst on SEBI\'s register. Filter by state, city, name or registration number, and open one to see its profile.'],BR:['Stock brokers and authorised persons','Every stock broker registration on SEBI\'s register, with its segments and exchanges. Older segment-wise numbers (INB, INF, INE) appear alongside the current single INZ registration. Filter by segment, name, trade name or registration number.'],DP:['Depository participants','Every depository participant registered with SEBI through CDSL or NSDL. Filter by depository, state, city, name or registration number.']};
+function setupBrowse(t){
+ bt=t;bn=25;$('bq').value='';
+ $('bh').textContent=BT[t][0];$('bl').textContent=BT[t][1];
+ $('bblocks').innerHTML=chips(['cmp','reg','upi']);
+ const st=[...new Set(REG.filter(x=>x.t===t).map(x=>x.s).filter(Boolean))].sort();
+ $('bst').innerHTML='<option value="">All states</option>'+st.map(v=>`<option>${esc(v)}</option>`).join('');$('bst').hidden=!st.length;
+ const g=t==='BR'?Object.entries(SEGN).map(([k,v])=>`<option value="${k}">${v}</option>`):t==='DP'?['CDSL','NSDL'].map(v=>`<option>${v}</option>`):[];
+ $('bsg').innerHTML=`<option value="">${t==='BR'?'All segments':'All depositories'}</option>`+g.join('');$('bsg').hidden=!g.length;
+ $('bextra').innerHTML=t==='BR'?`<div class="verdict v-info" style="margin-bottom:16px"><h3 style="font-size:19px">Authorised persons (APs)</h3><p>APs act on behalf of a stock broker and are registered with the stock exchanges, not directly with SEBI, so they are not in SEBI's register. To check a broker's exchange membership or whether an AP is linked to a broker, use the exchange's member directory.</p><p><a href="${NSE_DIR}">NSE member directory: search trading members</a></p></div>`:'';
+}
 function browse(){
- const q=$('bq').value.trim().toLowerCase(),s=$('bst').value;
- const r=IR.filter(x=>(!bt||x.t===bt)&&(!s||x.s===s)&&(!q||[x.n,x.c,x.r].join(' ').toLowerCase().includes(q)));
- $('bcount').textContent=`${r.length.toLocaleString('en-IN')} registered ${bt?TL[bt].toLowerCase()+'s':'advisers and analysts'}${s?' in '+s:''}`;
+ const q=$('bq').value.trim().toLowerCase(),s=$('bst').value,g=$('bsg').value;
+ const r=REG.filter(x=>x.t===bt&&(!s||x.s===s)&&(!g||(bt==='BR'?x.sg.includes(g):bt==='DP'?x.dep.includes(g):true))&&(!q||[x.n,x.tn,x.c,x.r].filter(Boolean).join(' ').toLowerCase().includes(q)));
+ $('bcount').textContent=`${r.length.toLocaleString('en-IN')} ${bt==='BR'?'stock broker registration':'registered '+TL[bt].toLowerCase()}${r.length===1?'':'s'}${s?' in '+s:''}${g?' · '+(SEGN[g]||g):''}`;
  $('blist').innerHTML=r.slice(0,bn).map(card).join('');
  $('bmore').hidden=r.length<=bn;
 }
@@ -443,15 +491,15 @@ function route(){
  const h=decodeURIComponent(location.hash.slice(1));let html='';
  let m;
  browseInit();
- if(h==='ia'||h==='ra'){bt=h.toUpperCase();bn=25;$('bh').textContent=h==='ia'?'Investment advisers':'Research analysts';$('bl').textContent=`Every ${h==='ia'?'investment adviser':'research analyst'} on SEBI's register. Filter by state, city, name or registration number, and open one to see its profile.`;$('bblocks').innerHTML=chips(['cmp','reg','upi']);show(['browse'],h);browse();window.scrollTo(0,0);return}
+ if(['ia','ra','br','dp'].includes(h)){setupBrowse(h.toUpperCase());show(['browse'],h);browse();window.scrollTo(0,0);return}
  if(h==='mf'){show(['funds'],'mf');funds();window.scrollTo(0,0);return}
  if(h==='mfd'){show(['distributors'],'mfd');dist();window.scrollTo(0,0);return}
  if(h==='report'){show(['report'],'report');window.scrollTo(0,0);return}
  if((m=h.match(/^structure(?:-(\w+))?$/))){show(['structure'],'structure');const t=m[1]&&$('s-'+m[1]);if(t&&t.scrollIntoView)t.scrollIntoView();else window.scrollTo(0,0);return}
  if((m=h.match(/^mf-(\d+)$/))&&MF[+m[1]])html=profMF(MF[+m[1]]);
- else if((m=h.match(/^(ia|ra)-(\w+)$/))){const x=IR.find(y=>y.r===m[2]);if(x)html=profIR(x)}
+ else if((m=h.match(/^(ia|ra|br|dp)-([\w-]+)$/))){const t=m[1].toUpperCase();const x=REG.find(y=>y.t===t&&y.r===m[2]);if(x)html=t==='BR'?profBR(x):t==='DP'?profDP(x):profIR(x)}
  else if((m=h.match(/^arn-(\w+)$/))){const s=SUS.find(y=>y.id===m[1]);if(s)html=profARN(s)}
- if(html){show(['prof'],h.startsWith('mf-')?'mf':h.startsWith('ia-')?'ia':h.startsWith('ra-')?'ra':h.startsWith('arn-')?'mfd':'');$('prof').innerHTML=html;window.scrollTo(0,0)}
+ if(html){show(['prof'],h.startsWith('mf-')?'mf':h.startsWith('ia-')?'ia':h.startsWith('ra-')?'ra':h.startsWith('arn-')?'mfd':h.startsWith('br-')?'br':h.startsWith('dp-')?'dp':'');$('prof').innerHTML=html;window.scrollTo(0,0)}
  else showHome();
 }
 window.addEventListener('hashchange',route);

@@ -1,6 +1,6 @@
 # Know Your Intermediary (KYI) — investor portal prototype
 
-A browser-based prototype that lets an investor check whether a mutual fund, investment adviser (IA), research analyst (RA) or mutual fund distributor (MFD) is genuine before paying or investing.
+A browser-based prototype that lets an investor check whether a mutual fund, investment adviser (IA), research analyst (RA), mutual fund distributor (MFD), stock broker / authorised person or depository participant (DP) is genuine before paying or investing.
 
 > Prototype for discussion. Not an official SEBI or AMFI service. Data is a snapshot taken on 13 Dec 2026 and does not update by itself.
 
@@ -15,6 +15,8 @@ A browser-based prototype that lets an investor check whether a mutual fund, inv
 - **Investment advisers / Research analysts** — browse SEBI's register, filter by state, city, name or registration number
 - **Mutual funds** — all registered fund houses with their official websites
 - **MF distributors** — AMFI's suspended and terminated ARN/EUIN list
+- **Brokers / APs** — SEBI-registered stock brokers with segments and exchanges; authorised persons are checked through the [NSE member directory](https://enit.nseindia.com/MemDirWeb/searchMembers_Beta?step=searchTradeMembersList)
+- **Depository participants** — DPs registered through CDSL and NSDL
 - **Data structures** — field-level structure of the four fed blocks: complaints (SCORES 2.0), regulatory actions and appeals, `@valid` UPI IDs and collection accounts, scheme documents / expense ratios / commission disclosures
 - **Report fraud** — steps and official channels
 
@@ -31,6 +33,7 @@ A browser-based prototype that lets an investor check whether a mutual fund, inv
 | --- | --- |
 | 63 registered mutual funds, 1,111 investment advisers, 2,476 research analysts | [SEBI — Recognised intermediaries](https://www.sebi.gov.in/sebiweb/other/OtherAction.do?doRecognised=yes) |
 | Official websites, email domains, apps and social handles of fund houses | AMFI member details pages (amfiindia.com/member/…) |
+| 4,292 stock broker registrations (6 segments) and 962 depository participants (CDSL, NSDL) | [SEBI — Recognised intermediaries](https://www.sebi.gov.in/sebiweb/other/OtherAction.do?doRecognised=yes) |
 | Suspended / terminated ARNs and EUINs | [AMFI — Suspended ARN list](https://www.amfiindia.com/locate-distributor/suspended-arn) |
 
 For IAs and RAs only the name, registration number, city/state and validity are included; contact details from the register are not.
