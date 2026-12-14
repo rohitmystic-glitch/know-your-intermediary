@@ -259,9 +259,9 @@ async function boot(){
  IR=D.iara.map(([t,n,r,c,s,d,v])=>({t,n,r,c,s,d,v,name:n}));
  SUS=D.sus.map(([k,id,n,f])=>({k,id,n,f}));
  const toks=new Set();
- const SKIP=['company','channel','user','profile','profilephp','in','c','show','posts','groups','pages'];
+ const SKIP=['company','channel','user','profile','profilephp','in','c','show','posts','groups','pages','store','apps','details','watch','share','intl','search','results','playlist','invite','join'];
  MF.forEach(m=>{const seen=new Set();const add=t=>{t=t.toLowerCase().replace(/[^a-z0-9]/g,'');if(t.length>=5&&!seen.has(t)&&!SKIP.includes(t)){seen.add(t);TOK.push([t,m])}};
-  [m.web,...(m.soc||[])].filter(Boolean).forEach(u=>{const h=host(u);if(!h)return;if(GENERIC.some(g=>h===g||h.endsWith('.'+g))){const seg=hp(u).split('/').slice(1).map(s=>s.replace(/^@/,'')).filter(s=>s&&!SKIP.includes(s.replace(/[^a-z0-9]/g,'')));if(seg[0])add(seg[0])}else add(base(h).split('.')[0])})});
+  [m.web,...(m.soc||[])].filter(Boolean).forEach(u=>{const h=host(u);if(!h)return;if(/play\.google|apps\.apple/.test(h))return;if(GENERIC.some(g=>h===g||h.endsWith('.'+g))){const seg=hp(u).split('/').slice(1).map(s=>s.replace(/^@/,'')).filter(s=>s&&!SKIP.includes(s.replace(/[^a-z0-9]/g,'')));if(seg[0])add(seg[0])}else add(base(h).split('.')[0])})});
  const nIA=IR.filter(x=>x.t==='IA').length,nRA=IR.length-nIA;
  $('stats').innerHTML=`<span><b>${MF.length}</b>mutual funds</span><span><b>${nIA.toLocaleString('en-IN')}</b>investment advisers</span><span><b>${nRA.toLocaleString('en-IN')}</b>research analysts</span><span><b>${SUS.length}</b>ARN/EUIN suspensions and terminations</span>`;
  $('exs').innerHTML=['SBI MF','sbimf.com','sbimf-bonus-offer.com','t.me/sbimf_tips','facebook.com/sbimf.offers','abc@ybl','HDFC'].map(x=>`<button type="button" data-x="${esc(x)}">${esc(x)}</button>`).join('');
@@ -309,9 +309,9 @@ function check(v){
   if(k==='email'){const em=MF.filter(m=>(m.ed||'').toLowerCase().includes(b)||(m.em||'').toLowerCase().endsWith('@'+h)||m.dom===b);if(em.length){out.hits=em;out.verdict=['ok','Official email domain',`${h} belongs to ${em[0].name}, as filed with AMFI. Still check that the sender's full address matches, and never share OTPs or passwords.`];return out}}
   if(off.length&&k==='url'){out.hits=off;out.verdict=['ok','Official website',`${h} is the website ${off[0].name} has filed with AMFI.`];return out}
   if(GENERIC.some(g=>h===g||h.endsWith('.'+g))){
-   const own=MF.filter(m=>[m.andl,m.iosl,...(m.soc||[])].filter(Boolean).some(s=>hp(s)===p||(aid&&appId(s)===aid)));
+   const own=MF.filter(m=>[m.andl,m.iosl,...(m.soc||[])].filter(Boolean).some(s=>/play\.google|apps\.apple/.test(s)?(aid&&appId(s)===aid):hp(s)===p));
    if(own.length){out.hits=own;out.verdict=['ok','Official app or social account',`This ${h} link is listed by ${own[0].name} with AMFI.`];return out}
-   const tk=tokHit(p);
+   const tk=tokHit(/play\.google|apps\.apple/.test(h)?aid+' '+p.replace(h,''):p);
    if(tk.length){out.hits=[tk[0][1]];out.verdict=['bad','Not an official account',`This ${h} link uses the name "${tk[0][0]}" but is not among the apps or social accounts ${tk[0][1].name} has filed with AMFI. It may be an impersonator.`];return out}
    out.verdict=['info','No match in the official lists',`This ${h} link is not among the apps or social accounts fund houses have filed with AMFI. Investment advisers and research analysts do not yet file their links with a register; ask for their SEBI registration number and check it here.`];return out}
   const tk=tokHit(h);
