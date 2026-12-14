@@ -372,6 +372,38 @@ ${sec('Before you pay','What to check',gaps([`Ask for the registration number an
 ${sec('Fed blocks in the full portal','Sample data for demonstration. Live feeds would come from '+(x.t==='IA'?'BSE IAASB':'BSE RAASB')+', SEBI and SCORES 2.0',`<div style="display:grid;gap:12px">${['cmp','reg','upi'].map(k=>blockEmpty(k)).join('')}</div>`,'wide')}
 </div>`;
 }
+
+const tb=(h,rows,num=[])=>`<div class="tw"><table class="t sm"><thead><tr>${h.map((c,i)=>`<th${num.includes(i)?' class="num"':''}>${c}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td${num.includes(i)?' class="num"':''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+const X={
+ap:{t:'Authorised persons (APs)',src:'NSE, BSE and MCX authorised person registers',ref:'On each change; daily sync',
+ h:tb(['AP name','AP code','Location','Segments','Status'],[['Example Capital Services','AP-DEMO-0001','Pune, Maharashtra','Equity, Equity derivatives','<span class="pill g">Active</span>'],['Demo Wealth Point','AP-DEMO-0002','Indore, Madhya Pradesh','Equity','<span class="pill g">Active</span>'],['Sample Finserv','AP-DEMO-0003','Kochi, Kerala','Equity, Commodity derivatives','<span class="pill r">Cancelled 12 Sep 2026</span>']]),
+ f:[['ap_name','Text','Name of the authorised person'],['ap_code','Text','Exchange-issued AP registration code'],['exchange','Enum','Exchange that approved the AP'],['location','Text','City and state of the AP office'],['segments','List','Segments the AP may deal in'],['status / status_date','Enum / Date','Active, suspended or cancelled, and since when']]},
+br:{t:'Branches, key people and compliance officer',src:'Exchange member portals (NSE ENIT, BSE, MCX) and SEBI intermediary portal',ref:'On each change',
+ h:tb(['Role','Name','Contact'],[['Principal officer','A. Example','principal@example-broking.in'],['Compliance officer','B. Demo','compliance@example-broking.in'],['Grievance officer','C. Sample','grievance@example-broking.in · 1800 000 0000']])+`<p class="rule">Branches: 14 · Mumbai, Pune, Ahmedabad, Delhi, Kolkata, Chennai and 8 more</p>`,
+ f:[['role','Enum','Principal, compliance or grievance officer'],['name','Text','Name as filed with the exchange'],['email / phone','Text','Official contact for investors'],['branch_count','Integer','Number of branches'],['branch_cities','List','Cities with a branch']]},
+fin:{t:'Net worth, active clients and client mix',src:'Exchange net worth certificates (half-yearly) and exchange client (UCC) data',ref:'Net worth half-yearly; clients monthly',
+ h:tb(['Measure','Value','As on'],[['Net worth','₹48.6 crore','31 Mar 2026'],['Active clients (NSE)','1,24,350','30 Nov 2026'],['Individuals / non-individuals','96% / 4%','30 Nov 2026']],[1]),
+ f:[['net_worth_inr / as_on','Number / Date','Audited net worth and its date'],['active_clients','Integer','Clients who traded in the last 12 months, per exchange'],['client_mix','Percent','Share of individual and non-individual clients']]},
+bank:{t:'Designated client bank accounts',src:'Exchanges and SEBI intermediary portal (same records as SEBI Check)',ref:'On each change',
+ h:tb(['Bank','Account','IFSC','Purpose'],[['Example Bank','XXXXXX4417','EXBK0001234','Client funds: pay-in'],['Sample Bank','XXXXXX0141','SMPL0000456','Client funds: pay-in']])+`<p class="rule">Any other account using this broker's name is not authorised.</p>`,
+ f:[['bank_name','Text','Bank holding the client account'],['account_masked','Text','Last 4 digits only'],['ifsc','Text','Branch IFSC'],['purpose','Enum','Pay-in, pay-out, margin']]},
+arb:{t:'Arbitration and investor grievance redressal outcomes',src:'Exchange IGRC and arbitration records (NSE, BSE, MCX) and SMART ODR',ref:'Monthly',
+ h:tb(['Year','IGRC cases','Arbitration awards for investor','Awards for broker','Pending'],[['FY 2026-27 (Apr–Nov)','18','5','7','6'],['FY 2025-26','26','9','14','0']],[1,2,3,4]),
+ f:[['period','Text','Financial year or part year'],['igrc_cases','Integer','Cases at the Investor Grievance Redressal Committee'],['awards_investor / awards_broker','Integer','Arbitration awards in favour of each side'],['pending','Integer','Cases still open']]},
+dpid:{t:'DP IDs and service centres',src:'CDSL and NSDL participant master',ref:'On each change',
+ h:tb(['Depository','DP ID','Service centres','States covered'],[['CDSL','12000000 (demo)','38','12'],['NSDL','IN300000 (demo)','21','8']],[2,3]),
+ f:[['depository','Enum','CDSL or NSDL'],['dp_id','Text','Depository-issued participant ID'],['service_centres','Integer','Number of service centres'],['states','Integer','States with a service centre']]},
+acc:{t:'Active demat accounts',src:'CDSL and NSDL monthly statistics',ref:'Monthly',
+ h:tb(['Month','CDSL','NSDL','Total'],[['Sep 2026','8,12,400','2,10,250','10,22,650'],['Oct 2026','8,25,900','2,11,800','10,37,700'],['Nov 2026','8,41,300','2,13,050','10,54,350']],[1,2,3]),
+ f:[['month','YYYY-MM','Reporting month'],['active_cdsl / active_nsdl','Integer','Active demat accounts at each depository'],['total','Integer','Sum of both']]},
+tar:{t:'Tariff: account opening, maintenance and transaction charges',src:'DP tariff sheet filed with CDSL / NSDL',ref:'On each revision',
+ h:tb(['Charge','Amount','Notes'],[['Account opening','₹0','—'],['Annual maintenance','₹300 a year','Free for BSDA accounts within limits'],['Debit transaction','₹13.50 per scrip','Plus depository charge and GST'],['Pledge creation','₹20 per request','—']]),
+ f:[['charge_type','Enum','Opening, maintenance, debit, pledge, other'],['amount','Text','Charge and its unit'],['notes','Text','Conditions and exemptions'],['effective_from','Date','Date the tariff applies from']]},
+dpkp:{t:'Key people and compliance officer',src:'CDSL and NSDL participant records',ref:'On each change',
+ h:tb(['Role','Name','Contact'],[['Compliance officer','D. Example','compliance@example-dp.in'],['Grievance officer','E. Demo','grievance@example-dp.in · 1800 000 0001']]),
+ f:[['role','Enum','Compliance or grievance officer'],['name','Text','Name as filed with the depository'],['email / phone','Text','Official contact for investors']]}};
+function xblock(k,ent){const b=X[k];return `<div class="smp"><div class="smph"><b>${b.t}</b><span class="spill">Dummy data</span></div><p class="meta">Future source: <b>${esc(b.src)}</b> · Refresh: ${esc(b.ref)}</p><p class="snote">Dummy data for ${ent} (fictional), shown to illustrate the structure. In the full portal this will be sourced from ${esc(b.src)}.</p>${b.h}<details><summary>Field list (${b.f.length} fields)</summary><div class="tw"><table class="t fd sm"><thead><tr><th>Field</th><th>Type</th><th>Meaning</th></tr></thead><tbody>${b.f.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('')}</tbody></table></div></details></div>`}
+const xgrid=(ks,ent)=>`<div style="display:grid;gap:12px">${ks.map(k=>xblock(k,ent)).join('')}</div>`;
 function profBR(x){
  const dp=DPN[x.n.toUpperCase()];
  const exs=x.ex.filter(e=>e!=='CM');
@@ -383,7 +415,7 @@ ${sec('Identity','SEBI register',dl([['Name on SEBI register',x.n],['Trade name'
 ${sec('Market access','SEBI register',dl([['Segments',x.sg.split('').map(c=>SEGN[c]).join(', ')],['Exchanges',exs.join(', ')],['Clearing member',x.ex.includes('CM')?'Yes':'No']])+`<p class="meta" style="margin-top:10px">Check trading member codes and authorised persons on the <a href="${NSE_DIR}">NSE member directory</a>.</p>`)}
 ${sec('Other registrations','Matched by registered name',dp?`<p><a href="#dp-${esc(dp.r)}">${esc(dp.n)}</a> is also a depository participant (${esc(dp.r)}, ${dp.dep.join(' + ')}).</p>`:'<p class="gap">No depository participant registration under the same name.</p>')}
 ${sec('Before you pay','What to check',gaps([`Make sure the registration number is exactly <b>${esc(x.r)}</b>.`,'Pay only into the broker\'s designated client bank account or its @valid UPI ID, never to an authorised person\'s or employee\'s personal account.',`Confirm any UPI ID or bank account on <a href="${SEBI_CHECK}">SEBI Check</a>.`,'Authorised persons act for a broker; check that the AP is listed under this broker with the exchange.']),'key')}
-${sec('Added with exchange feeds','Proposed fields, not in this prototype. Feeds from NSE, BSE, MCX and SEBI',gaps(['Authorised persons: name, AP code, location, segments','Branches, key people and compliance officer','Net worth with date, active clients, client mix','Designated client bank accounts','Arbitration and investor grievance redressal outcomes']),'wide')}
+${sec('Added with exchange feeds','Dummy data for now. In the full portal: NSE, BSE and MCX member and AP records, and SEBI',xgrid(['ap','br','fin','bank','arb'],'Example Broking Pvt Ltd'),'wide')}
 ${sec('Fed blocks in the full portal','Sample data for demonstration. Live feeds would come from the exchanges, SEBI and SCORES 2.0',`<div style="display:grid;gap:12px">${['cmp','reg','upi'].map(k=>blockEmpty(k)).join('')}</div>`,'wide')}
 </div>`;
 }
@@ -396,7 +428,7 @@ function profDP(x){
 ${sec('Identity','SEBI register',dl([['Name on SEBI register',x.n],['Registration no.',x.r],['Depository',x.dep.join(' and ')],['Location',[x.c,x.s].filter(Boolean).join(', ')],['Registered from',x.d],['Validity',x.v||'Perpetual']]))}
 ${sec('Other registrations','Matched by registered name',br?`<p><a href="#br-${esc(br.r)}">${esc(br.n)}</a> is also a stock broker (${esc(br.r)}).</p>`:'<p class="gap">No stock broker registration under the same name.</p>')}
 ${sec('Before you act','What to check',gaps([`Make sure the registration number is exactly <b>${esc(x.r)}</b>.`,'Never share your demat password, TPIN or OTP; a DP will not ask for them.','Check every transaction alert from the depository (CDSL or NSDL) and report any debit you did not authorise.']),'key')}
-${sec('Added with depository feeds','Proposed fields, not in this prototype. Feeds from CDSL, NSDL and SEBI',gaps(['DP IDs and service centres','Active demat accounts','Tariff: account opening, maintenance and transaction charges','Key people and compliance officer']),'wide')}
+${sec('Added with depository feeds','Dummy data for now. In the full portal: CDSL and NSDL participant records and monthly statistics',xgrid(['dpid','acc','tar','dpkp'],'Example Securities Ltd'),'wide')}
 ${sec('Fed blocks in the full portal','Sample data for demonstration. Live feeds would come from CDSL, NSDL, SEBI and SCORES 2.0',`<div style="display:grid;gap:12px">${['cmp','reg','upi'].map(k=>blockEmpty(k)).join('')}</div>`,'wide')}
 </div>`;
 }
